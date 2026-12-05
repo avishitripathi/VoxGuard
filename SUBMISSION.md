@@ -2,8 +2,8 @@
 
 **Candidate Name:** Avishi Tripathi  
 **Institution & Roll Identifier:** VIT Bhopal University | 23BCE11360
-**GitHub Repository Link:** [GitHub Repository URL]  
-**Target Commit Hash:** [Final Commit SHA]
+**GitHub Repository Link:** https://github.com/avishitripathi/VoxGuard
+**Target Commit Hash:** c3805f959a5af0135cc37a5f01781e86b2e14b07
 
 ## 1. Problem Definition
 
