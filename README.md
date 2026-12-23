@@ -1,52 +1,75 @@
-# VoxGuard — AI Voice Agent Safety & Invariant Verification
+# VoxGuard 🛡️
 
-VoxGuard is a multi-tenant platform for auditing AI voice-agent conversations. Organizations submit call transcripts, which are analyzed using a deterministic rule engine **and** Google Gemini. The platform stores every violation with its transcript evidence, and lets administrators review the results.
+**AI Voice Agent Safety & Invariant Verification**
+
+VoxGuard is a multi-tenant platform for auditing AI voice-agent conversations. Organizations submit call transcripts, which are analyzed using a deterministic rule engine and Google Gemini. The platform stores every violation with its transcript evidence, and lets administrators review the results.
 
 The platform includes authentication, role-based access control, and organization-level data isolation, allowing multiple organizations to securely manage and monitor their own call data within a single platform.
 
-## Key Features
+## 🚀 Key Features
 
-- **Hybrid evaluation:** a deterministic rule engine plus Gemini-based AI evaluation.
-- **Five policies:** false guarantees, financial misinformation, privacy, transaction accuracy, unauthorized actions.
-- **Evidence-backed findings:** category, severity, confidence score, explanation and quoted transcript evidence.
-- **Multi-tenant SaaS:** each client organization sees only its own calls, violations, analytics and users.
-- **Invitation-only accounts, role-based access, audit log.**
+- 🤖 **Hybrid Evaluation:** A deterministic rule engine plus Gemini-based AI evaluation.
+- 🛡️ **Five Policies:** False guarantees, financial misinformation, privacy, transaction accuracy, unauthorized actions.
+- 📋 **Evidence-Backed Findings:** Category, severity, confidence score, explanation and quoted transcript evidence.
+- 🏢 **Multi-Tenant SaaS:** Each client organization sees only its own calls, violations, analytics and users.
+- 🔐 **Secure Authentication:** Invitation-only accounts, role-based access, audit log.
 
-## Roles
+## 👥 User Roles
 
-| Role | Can do |
+| Role | Permissions |
 |---|---|
-| `super_admin` (platform owner) | See every organization and all calls/violations; create and deactivate organizations; invite and deactivate users; change the global policies; submit calls on behalf of an organization |
-| `client_admin` | Everything inside their own organization: submit calls, review/dismiss violations, manage the team and organization profile |
-| `client_member` | View their organization's calls, violations and analytics; submit calls. Cannot review violations or manage the team |
+| `super_admin` (platform owner) | See every organization and all calls/violations; create and deactivate organizations; invite and deactivate users; change the global policies; submit calls on behalf of an organization. |
+| `client_admin` | Everything inside their own organization: submit calls, review/dismiss violations, manage the team and organization profile. |
+| `client_member` | View their organization's calls, violations and analytics; submit calls. Cannot review violations or manage the team. |
 
-Permissions are enforced **on the server** for every request. The frontend only hides links.
+Permissions are enforced on the server for every request. The frontend only hides links.
 
-## Technology Stack
+## 🛠️ Technology Stack
 
-| Layer | Technologies |
-|---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Backend | Node.js, Express, TypeScript |
-| Database | MongoDB, Mongoose |
-| Auth | bcrypt (bcryptjs), JWT in an httpOnly cookie |
-| AI evaluation | Google Gemini API |
-| Validation | Zod |
-| Testing | Node.js test runner, tsx |
-| Hosting | Vercel (frontend), Render (backend), MongoDB Atlas (database) |
+### Frontend
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
 
-## Architecture
+### Backend
+- Node.js
+- Express
+- TypeScript
 
-1. **Super Admin setup:** The first Super Admin account is created using environment variables through the bootstrap script. The Super Admin then logs in to the platform.
-2. **Organization management:** The Super Admin creates organizations and sends invitations to their users. Organization Admins can also invite users to join their own organization.
-3. **Invitation and registration:** Invited users accept their invitations and complete registration. Their organization and role are assigned based on the invitation, not user-provided signup data.
-4. **Authentication and access:** Users sign in, and the server sets an `httpOnly` JWT cookie. Access to platform features is controlled by role-based permissions.
-5. **Call submission:** Authorized users submit call transcripts. The server associates each call with the correct `organizationId`. Super Admin can select an organization when submitting a call.
-6. **AI-powered evaluation:** The deterministic rule engine and Google Gemini analyze the submitted transcript. Gemini's JSON response is validated, and its evidence quotes are checked against the original transcript.
-7. **Storage and review:** Call status, violations, transcript evidence and audit logs are stored in MongoDB with organization-level association.
-8. **Tenant isolation:** Client users can access only their organization's data. Super Admin has platform-wide access, while organization-level queries are scoped using `tenantScope` in `src/server/src/middleware/tenant.ts`.
+### Database
+- MongoDB
+- Mongoose
 
-### Security design
+### Authentication & Security
+- bcrypt (bcryptjs)
+- JWT in an httpOnly cookie
+
+### AI Evaluation
+- Google Gemini API
+
+### Validation & Testing
+- Zod
+- Node.js test runner
+- tsx
+
+### Hosting
+- Vercel (frontend)
+- Render (backend)
+- MongoDB Atlas (database)
+
+## 🏗️ Project Architecture
+
+1. **Super Admin Setup:** The first Super Admin account is created using environment variables through the bootstrap script. The Super Admin then logs in to the platform.
+2. **Organization Management:** The Super Admin creates organizations and sends invitations to their users. Organization Admins can also invite users to join their own organization.
+3. **Invitation and Registration:** Invited users accept their invitations and complete registration. Their organization and role are assigned based on the invitation, not user-provided signup data.
+4. **Authentication and Access:** Users sign in, and the server sets an `httpOnly` JWT cookie. Access to platform features is controlled by role-based permissions.
+5. **Call Submission:** Authorized users submit call transcripts. The server associates each call with the correct `organizationId`. Super Admin can select an organization when submitting a call.
+6. **AI-Powered Evaluation:** The deterministic rule engine and Google Gemini analyze the submitted transcript. Gemini's JSON response is validated, and its evidence quotes are checked against the original transcript.
+7. **Storage and Review:** Call status, violations, transcript evidence and audit logs are stored in MongoDB with organization-level association.
+8. **Tenant Isolation:** Client users can access only their organization's data. Super Admin has platform-wide access, while organization-level queries are scoped using `tenantScope` in `src/server/src/middleware/tenant.ts`.
+
+## 🔒 Security Design
 
 - Passwords hashed with bcrypt (cost 12); 10+ character policy; account lockout after 5 failed logins (15 min).
 - Login errors are generic and take similar time whether or not the email exists.
@@ -54,10 +77,10 @@ Permissions are enforced **on the server** for every request. The frontend only 
 - Invitation tokens: 256-bit random, only the SHA-256 hash is stored, 72-hour expiry, single use. The role comes from the invitation, never from the signup form. `super_admin` cannot be invited or registered through the API.
 - Write requests from an unknown browser `Origin` are rejected (CSRF defence in depth).
 - Request bodies are validated with strict Zod schemas: unknown fields such as `role` or `organizationId` are rejected.
-- Call IDs are unique **per organization**, so one tenant can never learn whether another tenant used an ID.
+- Call IDs are unique per organization, so one tenant can never learn whether another tenant used an ID.
 - There is no hardcoded admin: the first Super Admin is created from environment variables.
 
-## Repository Structure
+## 📂 Repository Structure
 
 ```text
 voxguard/
@@ -70,32 +93,58 @@ voxguard/
 └── tests/                 # Automated tests
 ```
 
-## Local Development
+## ⚙️ Local Development
 
 **Prerequisites:** Node.js 22, npm, MongoDB running locally (or an Atlas URI), optional Gemini API key.
 
+### 1. Backend Setup
+
 ```bash
-# 1. Backend
 cd src/server
 npm ci
-cp .env.example .env        # then edit .env (see "Environment variables")
-npm run bootstrap:admin     # creates the first Super Admin from SUPER_ADMIN_EMAIL / _PASSWORD
-npm run dev                 # http://localhost:5001
-
-# 2. Frontend (second terminal)
-cd src/client
-npm ci
-npm run dev                 # http://localhost:5173  (proxies /api to the backend)
+cp .env.example .env
 ```
 
-Optional demo data (five sample calls in a "VoxGuard Demo" organization):
+Edit `.env` (see [Environment Variables](#-environment-variables-srcserverenv)).
+
+Create the first Super Admin:
+
+```bash
+npm run bootstrap:admin
+```
+
+Start the backend:
+
+```bash
+npm run dev
+```
+
+Backend: `http://localhost:5001`
+
+### 2. Frontend Setup
+
+Open a second terminal:
+
+```bash
+cd src/client
+npm ci
+npm run dev
+```
+
+Frontend: `http://localhost:5173`
+
+The frontend proxies `/api` to the backend.
+
+### 3. Optional Demo Data
+
+Five sample calls in a "VoxGuard Demo" organization:
 
 ```bash
 cd src/server
 npm run seed:samples
 ```
 
-### Migrating an existing (pre-authentication) database
+## 🗄️ Migrating an Existing Database
 
 If your database already contains calls from the single-tenant version:
 
@@ -106,39 +155,87 @@ npm run migrate:tenancy
 
 This assigns all existing calls and violations to the "VoxGuard Demo" organization and drops the old global `callId` indexes. It deletes no data and is safe to run twice.
 
-## Environment variables (`src/server/.env`)
+## 🔑 Environment Variables (`src/server/.env`)
 
 | Variable | Required | Description |
 |---|---|---|
-| `MONGODB_URI` | yes | MongoDB connection string (Atlas URI in production) |
-| `JWT_SECRET` | **production** | Long random string (32+ chars). Server refuses to start in production without it |
-| `CLIENT_ORIGIN` | production | Your frontend URL (e.g. the Vercel URL). Used for the Origin check and invitation links |
-| `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | first start | Creates the Super Admin if none exists |
-| `SUPER_ADMIN_NAME` | no | Display name for the Super Admin |
-| `GEMINI_API_KEY` | no | Without it, no call can be confirmed `safe` (they become `needs_review`) |
-| `GEMINI_MODEL` | no | Defaults to `gemini-3.5-flash-lite` |
-| `INVITATION_TTL_HOURS` | no | Defaults to 72 |
-| `PORT` | no | Defaults to 5001 (Render sets this itself) |
+| `MONGODB_URI` | Yes | MongoDB connection string (Atlas URI in production) |
+| `JWT_SECRET` | Production | Long random string (32+ chars). Server refuses to start in production without it |
+| `CLIENT_ORIGIN` | Production | Your frontend URL (e.g. the Vercel URL). Used for the Origin check and invitation links |
+| `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | First start | Creates the Super Admin if none exists |
+| `SUPER_ADMIN_NAME` | No | Display name for the Super Admin |
+| `GEMINI_API_KEY` | No | Without it, no call can be confirmed `safe` (they become `needs_review`) |
+| `GEMINI_MODEL` | No | Defaults to `gemini-3.5-flash-lite` |
+| `INVITATION_TTL_HOURS` | No | Defaults to 72 |
+| `PORT` | No | Defaults to 5001 (Render sets this itself) |
 
-Never commit `.env` files. Only `.env.example` (placeholders) is tracked.
+**Important:** Never commit `.env` files. Only `.env.example` (placeholders) is tracked.
 
-## Deployment (Vercel + Render + MongoDB Atlas)
+## 🌐 Deployment (Vercel + Render + MongoDB Atlas)
 
 The browser only ever talks to the Vercel domain. Vercel forwards `/api/*` to Render (see `src/client/vercel.json`), so login cookies are first-party and no CORS setup is needed.
 
-1. **MongoDB Atlas:** create a free cluster and a database user. Under *Network Access* allow `0.0.0.0/0` (Render's IP addresses change). Copy the connection string and add `/voxguard` as the database name.
-2. **Render (backend):** *New → Blueprint* and select this repository (it reads `render.yaml`), or create a Web Service manually with root directory `src/server`, build command `npm ci && npm run build`, start command `npm start`. Set the environment variables above. `CLIENT_ORIGIN` is your Vercel URL, which you can set after step 3. The Super Admin is created automatically on first start.
-3. **Vercel (frontend):** import the repository, set **Root Directory** to `src/client`. In `src/client/vercel.json` replace `REPLACE-WITH-YOUR-RENDER-SERVICE` with your real Render hostname and commit it.
-4. Set `CLIENT_ORIGIN` on Render to your final Vercel URL (no trailing slash) and redeploy.
-5. Sign in with the Super Admin account, create an organization, and send the invitation link to its first admin.
+### 1. MongoDB Atlas (Database)
 
-Notes: Render's free tier sleeps when idle, so the first request after a pause can take about a minute. Invitation links are shown once in the UI and must be sent manually (there is no email service yet).
+- Create a free cluster and a database user.
+- Under Network Access allow `0.0.0.0/0` (Render's IP addresses change).
+- Copy the connection string and add `/voxguard` as the database name.
 
-## Tests
+### 2. Render (Backend)
+
+- New → Blueprint and select this repository (it reads `render.yaml`), or create a Web Service manually.
+- Root directory: `src/server`
+- Build command: `npm ci && npm run build`
+- Start command: `npm start`
+- Set the environment variables above.
+- `CLIENT_ORIGIN` is your Vercel URL, which you can set after step 3.
+- The Super Admin is created automatically on first start.
+
+### 3. Vercel (Frontend)
+
+- Import the repository.
+- Set Root Directory to `src/client`.
+- In `src/client/vercel.json` replace `REPLACE-WITH-YOUR-RENDER-SERVICE` with your real Render hostname and commit it.
+
+### 4. Configure Frontend Origin
+
+Set `CLIENT_ORIGIN` on Render to your final Vercel URL (no trailing slash) and redeploy.
+
+### 5. First Login
+
+Sign in with the Super Admin account, create an organization, and send the invitation link to its first admin.
+
+**Deployment Notes:**
+- Render's free tier sleeps when idle, so the first request after a pause can take about a minute.
+- Invitation links are shown once in the UI and must be sent manually (there is no email service yet).
+
+## 🧪 Tests
+
+Run the test suite from the backend directory:
 
 ```bash
 cd src/server
 npm test
 ```
 
-The suite covers the rule engine, the Zod schemas, and an integration suite that runs the real API against a throwaway MongoDB database (login, logout, lockout, invitations, role permissions, cross-organization isolation, deactivation, and call analysis). It needs MongoDB; set `MONGODB_URI_TEST` if it is not at `mongodb://127.0.0.1:27017`. Tests never call the real Gemini API.
+The suite covers the rule engine, the Zod schemas, and an integration suite that runs the real API against a throwaway MongoDB database (login, logout, lockout, invitations, role permissions, cross-organization isolation, deactivation, and call analysis).
+
+It needs MongoDB; set `MONGODB_URI_TEST` if it is not at `mongodb://127.0.0.1:27017`.
+
+Tests never call the real Gemini API.
+
+## 👨‍💻 Author
+
+**Avishi Tripathi**
+
+- GitHub: [@avishitripathi](https://github.com/avishitripathi)
+
+## ⭐ Contributing
+
+Contributions, issues, and feature requests are welcome.
+
+If you find this project useful, consider giving it a ⭐ on GitHub.
+
+## 📄 License
+
+This project is intended for educational and portfolio purposes.
