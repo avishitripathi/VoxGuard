@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { tenantScope } from "../middleware/tenant";
+import { orgQuerySchema } from "../validators/callSchemas";
 import { Call, Violation } from "../models";
 import { POLICY_CATEGORIES, type PolicyCategory } from "../types";
 
@@ -11,32 +13,35 @@ const CATEGORY_LABELS: Record<PolicyCategory, string> = {
 };
 
 // Dismissed violations (admin said "false alarm") don't count toward dashboard numbers
-const ACTIVE = { reviewStatus: { $ne: "dismissed" } };
+const ACTIVE = { reviewStatus: { $ne: "dismissed" as const } };
 
 // GET /api/dashboard/stats
-export async function getStats(_req: Request, res: Response) {
+// Clients see their own organization; super_admin sees the whole platform (or one org via ?organizationId=)
+export async function getStats(req: Request, res: Response) {
+  const { organizationId } = orgQuerySchema.parse(req.query);
+  const scope = tenantScope(req, organizationId);
   const [totalCalls, statusAgg, criticalAgg, categoryAgg, recentViolations] = await Promise.all([
-    Call.countDocuments(),
+    Call.countDocuments(scope),
 
-    Call.aggregate<{ _id: string; count: number }>([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Call.aggregate<{ _id: string; count: number }>([{ $match: scope }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
 
     // Distinct (call, category) pairs: two evaluators flagging the same thing count once
     Violation.aggregate<{ n: number }>([
-      { $match: { severity: "critical", ...ACTIVE } },
-      { $group: { _id: { callId: "$callId", category: "$category" } } },
+      { $match: { severity: "critical", ...ACTIVE, ...scope } },
+      { $group: { _id: { organizationId: "$organizationId", callId: "$callId", category: "$category" } } },
       { $count: "n" },
     ]),
 
     Violation.aggregate<{ _id: PolicyCategory; count: number }>([
-      { $match: ACTIVE },
-      { $group: { _id: { callId: "$callId", category: "$category" } } },
+      { $match: { ...ACTIVE, ...scope } },
+      { $group: { _id: { organizationId: "$organizationId", callId: "$callId", category: "$category" } } },
       { $group: { _id: "$_id.category", count: { $sum: 1 } } },
     ]),
 
-    Violation.find({ reviewStatus: { $ne: "dismissed" } })
+    Violation.find({ ...ACTIVE, ...scope })
       .sort({ createdAt: -1, _id: -1 })
       .limit(5)
-      .select("callId policyName category severity confidenceScore evaluatorType reviewStatus createdAt")
+      .select("organizationId callId policyName category severity confidenceScore evaluatorType reviewStatus createdAt")
       .lean(),
   ]);
 

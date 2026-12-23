@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { CALL_STATUSES, MESSAGE_ROLES } from "../types";
+import { optionalObjectId } from "./common";
 
 // Letters, digits, dot, underscore, hyphen only
-const idString = z
+export const idString = z
   .string()
   .trim()
   .min(1, "Required")
@@ -21,6 +22,8 @@ const toolEventSchema = z.object({
 });
 
 export const createCallSchema = z.object({
+  // Only meaningful for super_admin; clients may omit it (their org is taken from their account)
+  organizationId: optionalObjectId,
   callId: idString,
   customerId: idString,
   agentId: idString,
@@ -34,8 +37,10 @@ export const listCallsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(100).optional(),
   status: z.enum(CALL_STATUSES).optional(),
+  organizationId: optionalObjectId, // super_admin filter; rejected for clients if it is not their own
 });
 
 export const callIdParamSchema = z.object({ id: idString });
+export const orgQuerySchema = z.object({ organizationId: optionalObjectId });
 
 export type CreateCallInput = z.infer<typeof createCallSchema>;

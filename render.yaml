@@ -1,0 +1,31 @@
+# Render "Blueprint": describes the backend web service.
+# Secrets (marked sync: false) are typed into the Render dashboard, never stored in Git.
+services:
+  - type: web
+    name: voxguard-api
+    runtime: node
+    rootDir: src/server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false # your MongoDB Atlas connection string
+      - key: JWT_SECRET
+        generateValue: true # Render creates a strong random value for you
+      - key: CLIENT_ORIGIN
+        sync: false # your Vercel URL, e.g. https://voxguard.vercel.app
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+      - key: SUPER_ADMIN_NAME
+        value: Platform Admin

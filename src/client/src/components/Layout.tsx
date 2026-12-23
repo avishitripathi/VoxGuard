@@ -6,16 +6,36 @@ import {
   ShieldAlert,
   ScrollText,
   ShieldCheck,
+  Building2,
+  Users,
+  UserCircle,
+  LogOut,
   Menu,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useApiHealth } from "../hooks/useApiHealth";
+import { useAuth } from "../hooks/useAuth";
+import { ROLE_LABELS } from "../utils/format";
+import type { UserRole } from "../types";
 
-const navItems = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/calls", label: "Call Monitoring", icon: PhoneCall, end: false },
-  { to: "/violations", label: "Violations", icon: ShieldAlert, end: false },
-  { to: "/policies", label: "Policies", icon: ScrollText, end: false },
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end: boolean;
+  roles: UserRole[]; // who sees this link (the server enforces the same rules)
+}
+
+const ALL: UserRole[] = ["super_admin", "client_admin", "client_member"];
+const navItems: NavItem[] = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, roles: ALL },
+  { to: "/calls", label: "Call Monitoring", icon: PhoneCall, end: false, roles: ALL },
+  { to: "/violations", label: "Violations", icon: ShieldAlert, end: false, roles: ALL },
+  { to: "/policies", label: "Policies", icon: ScrollText, end: false, roles: ALL },
+  { to: "/admin/organizations", label: "Organizations", icon: Building2, end: false, roles: ["super_admin"] },
+  { to: "/team", label: "Team", icon: Users, end: false, roles: ["client_admin"] },
+  { to: "/organization", label: "Organization", icon: Building2, end: false, roles: ["client_admin", "client_member"] },
 ];
 
 const healthStyle = {
@@ -27,6 +47,8 @@ const healthStyle = {
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const health = healthStyle[useApiHealth()];
+  const { user, logout } = useAuth();
+  const items = navItems.filter((n) => user && n.roles.includes(user.role));
 
   return (
     <div className="min-h-screen">
@@ -55,7 +77,7 @@ export default function Layout() {
         </div>
 
         <nav className="mt-4 flex-1 space-y-1 px-3">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
+          {items.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -75,7 +97,34 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 border-t border-slate-800 px-5 py-4 text-xs">
+        {user && (
+          <div className="border-t border-slate-800 px-3 py-3">
+            <NavLink
+              to="/profile"
+              onClick={() => setOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-3 py-2 ${isActive ? "bg-slate-800" : "hover:bg-slate-800"}`
+              }
+            >
+              <UserCircle className="h-8 w-8 shrink-0 text-slate-400" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-white">{user.name}</span>
+                <span className="block truncate text-xs text-slate-400">
+                  {ROLE_LABELS[user.role]}
+                  {user.organization ? ` · ${user.organization.name}` : ""}
+                </span>
+              </span>
+            </NavLink>
+            <button
+              onClick={() => void logout()}
+              className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-slate-800 hover:text-white"
+            >
+              <LogOut className="h-5 w-5" /> Sign out
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 border-t border-slate-800 px-5 py-3 text-xs">
           <span className={`h-2 w-2 rounded-full ${health.dot}`} />
           {health.text}
         </div>

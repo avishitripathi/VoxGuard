@@ -11,11 +11,17 @@ import { StatusBadge, AiStatusBadge } from "../components/Badges";
 import { useFetch } from "../hooks/useFetch";
 import { useDebounce } from "../hooks/useDebounce";
 import { qs } from "../services/api";
-import { formatDate } from "../utils/format";
+import { callLink, formatDate } from "../utils/format";
+import { useAuth } from "../hooks/useAuth";
+import { useOrganizations } from "../hooks/useOrganizations";
 import type { Call, Paginated } from "../types";
 
 export default function CallsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isSuper = user?.role === "super_admin";
+  const { organizations } = useOrganizations(isSuper);
+  const [orgFilter, setOrgFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -23,11 +29,11 @@ export default function CallsPage() {
   const search = useDebounce(searchInput);
 
   const { data, loading, error, reload } = useFetch<Paginated<Call>>(
-    `/calls${qs({ page, limit: 10, search, status })}`
+    `/calls${qs({ page, limit: 10, search, status, organizationId: orgFilter })}`
   );
 
   const calls = data?.data ?? [];
-  const filtered = search !== "" || status !== "";
+  const filtered = search !== "" || status !== "" || orgFilter !== "";
 
   return (
     <>
@@ -52,6 +58,12 @@ export default function CallsPage() {
               className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
+          {isSuper && (
+            <select value={orgFilter} onChange={(e) => { setOrgFilter(e.target.value); setPage(1); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="">All organizations</option>
+              {organizations.map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
+            </select>
+          )}
           <select
             value={status}
             onChange={(e) => { setStatus(e.target.value); setPage(1); }}
@@ -82,6 +94,7 @@ export default function CallsPage() {
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-medium">Call ID</th>
+                    {isSuper && <th className="px-4 py-3 font-medium">Organization</th>}
                     <th className="px-4 py-3 font-medium">Customer</th>
                     <th className="px-4 py-3 font-medium">Agent</th>
                     <th className="px-4 py-3 font-medium">Status</th>
@@ -93,10 +106,11 @@ export default function CallsPage() {
                   {calls.map((c) => (
                     <tr key={c._id} className="hover:bg-slate-50">
                       <td className="px-4 py-3">
-                        <Link to={`/calls/${encodeURIComponent(c.callId)}`} className="font-medium text-indigo-600 hover:text-indigo-700">
+                        <Link to={callLink(c.callId, c.organizationId)} className="font-medium text-indigo-600 hover:text-indigo-700">
                           {c.callId}
                         </Link>
                       </td>
+                      {isSuper && <td className="px-4 py-3 text-slate-600">{c.organizationName}</td>}
                       <td className="px-4 py-3 text-slate-600">{c.customerId}</td>
                       <td className="px-4 py-3 text-slate-600">{c.agentId}</td>
                       <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
@@ -115,7 +129,7 @@ export default function CallsPage() {
       {showForm && (
         <NewCallModal
           onClose={() => setShowForm(false)}
-          onCreated={(callId) => navigate(`/calls/${encodeURIComponent(callId)}`)}
+          onCreated={(callId, organizationId) => navigate(callLink(callId, organizationId))}
         />
       )}
     </>

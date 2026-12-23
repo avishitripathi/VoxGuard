@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, type Types } from "mongoose";
 import { CALL_STATUSES, MESSAGE_ROLES, AI_STATUSES, type CallStatus, type MessageRole, type AiStatus} from "../types";
 
 export interface IMessage {
@@ -13,6 +13,7 @@ export interface IToolEvent {
 }
 
 export interface ICall {
+  organizationId: Types.ObjectId; // owning tenant: set by the server, never by the client
   callId: string;
   customerId: string;
   agentId: string;
@@ -42,8 +43,9 @@ const toolEventSchema = new Schema<IToolEvent>(
 
 const callSchema = new Schema<ICall>(
   {
-    // unique: true creates a MongoDB unique index -> duplicate submissions are rejected
-    callId: { type: String, required: true, unique: true, trim: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, index: true },
+    // Unique PER ORGANIZATION (see index below): two tenants may reuse the same callId
+    callId: { type: String, required: true, trim: true },
     customerId: { type: String, required: true, trim: true, index: true },
     agentId: { type: String, required: true, trim: true },
     messages: {
@@ -61,5 +63,8 @@ aiStatus: { type: String, enum: AI_STATUSES, default: "pending" },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
+
+// Duplicate submissions inside one organization are rejected by this unique index
+callSchema.index({ organizationId: 1, callId: 1 }, { unique: true });
 
 export const Call = model<ICall>("Call", callSchema);

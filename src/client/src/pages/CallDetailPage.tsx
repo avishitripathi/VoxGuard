@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ShieldCheck } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import EmptyState from "../components/EmptyState";
@@ -14,8 +14,10 @@ import type { Call, Paginated, Violation } from "../types";
 
 export default function CallDetailPage() {
   const { id } = useParams();
-  const callPath = id ? `/calls/${encodeURIComponent(id)}` : null;
-  const violPath = id ? `/violations${qs({ callId: id, limit: 100 })}` : null;
+  const [params] = useSearchParams();
+  const org = params.get("org") ?? undefined; // which organization's call (matters for super admin)
+  const callPath = id ? `/calls/${encodeURIComponent(id)}${qs({ organizationId: org })}` : null;
+  const violPath = id ? `/violations${qs({ callId: id, limit: 100, organizationId: org })}` : null;
 
   const callRes = useFetch<{ data: Call }>(callPath);
   const violRes = useFetch<Paginated<Violation>>(violPath);

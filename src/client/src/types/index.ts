@@ -23,6 +23,8 @@ export interface ToolEvent {
 
 export interface Call {
   _id: string;
+  organizationId: string;
+  organizationName?: string; // only present for super_admin listings
   callId: string;
   customerId: string;
   agentId: string;
@@ -35,6 +37,7 @@ export interface Call {
 
 export interface Violation {
   _id: string;
+  organizationId: string;
   callId: string;
   policyName: string;
   category: PolicyCategory;
@@ -90,4 +93,59 @@ export interface AnalysisSummary {
   violationCount: number;
   aiError?: string;
   error?: string;
+}
+
+// ---------- authentication & tenants ----------
+
+export type UserRole = "super_admin" | "client_admin" | "client_member";
+export type OrgStatus = "active" | "inactive";
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  organization: { id: string; name: string; status: OrgStatus } | null;
+}
+
+export interface Organization {
+  _id: string;
+  name: string;
+  contactEmail: string;
+  status: OrgStatus;
+  createdAt: string;
+  updatedAt: string;
+  callCount?: number;
+  userCount?: number;
+}
+
+export interface TeamUser {
+  _id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface PendingInvitation {
+  _id: string;
+  email: string;
+  role: UserRole;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface InviteResult {
+  id: string;
+  email: string;
+  role: UserRole;
+  expiresAt: string;
+  inviteUrl: string;
+}
+
+export interface PlatformOverview {
+  organizations: { total: number; active: number; inactive: number };
+  users: number;
+  topOrganizations: { organizationId: string; name: string; calls: number; flagged: number }[];
 }

@@ -3,6 +3,7 @@ import { Check, Loader2, X } from "lucide-react";
 import type { Violation } from "../types";
 import { apiSend } from "../services/api";
 import { pct } from "../utils/format";
+import { useAuth } from "../hooks/useAuth";
 
 interface Props {
   violation: Violation;
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export default function ViolationPanel({ violation: v, onChanged }: Props) {
+  const { user } = useAuth();
+  const canReview = user?.role === "super_admin" || user?.role === "client_admin"; // members are read-only
   const [busy, setBusy] = useState<"reviewed" | "dismissed" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +55,7 @@ export default function ViolationPanel({ violation: v, onChanged }: Props) {
         {v.confidenceScore < 0.6 && <span className="ml-2 text-amber-700">(low: needs a human decision)</span>}
       </p>
 
+      {canReview ? (
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => review("reviewed")}
@@ -71,6 +75,9 @@ export default function ViolationPanel({ violation: v, onChanged }: Props) {
         </button>
         {error && <span className="text-sm text-red-600">{error}</span>}
       </div>
+      ) : (
+        <p className="text-xs text-slate-500">Only administrators can mark violations as reviewed or dismissed.</p>
+      )}
     </div>
   );
 }
