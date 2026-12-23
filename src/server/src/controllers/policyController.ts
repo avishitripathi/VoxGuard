@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
-import { Policy, AuditLog } from "../models";
+import { Policy } from "../models";
+import { getAuth } from "../middleware/auth";
+import { logAudit } from "../services/auditService";
 import { AppError } from "../middleware/errorHandler";
 import { objectIdParamSchema } from "../validators/violationSchemas";
 import { updatePolicyBodySchema } from "../validators/policySchemas";
@@ -18,15 +20,12 @@ export async function updatePolicy(req: Request, res: Response) {
   const updated = await Policy.findByIdAndUpdate(id, { $set: { enabled } }, { new: true }).lean();
   if (!updated) throw new AppError(404, "Policy not found");
 
-  try {
-    await AuditLog.create({
-      action: enabled ? "policy.enabled" : "policy.disabled",
-      entityId: id,
-      details: { name: updated.name, category: updated.category, enabled },
-    });
-  } catch (err) {
-    console.error("Audit log write failed:", err);
-  }
+  await logAudit({
+    action: enabled ? "policy.enabled" : "policy.disabled",
+    entityId: id,
+    actorId: getAuth(req).userId,
+    details: { name: updated.name, category: updated.category, enabled },
+  });
 
   res.json({ data: updated });
 }

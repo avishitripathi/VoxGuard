@@ -24,3 +24,13 @@ export type PolicyCategory = (typeof POLICY_CATEGORIES)[number];
 
 export const AI_STATUSES = ["pending", "completed", "failed"] as const;
 export type AiStatus = (typeof AI_STATUSES)[number];
+
+export const USER_ROLES = ["super_admin", "client_admin", "client_member"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const ORG_STATUSES = ["active", "inactive"] as const;
+export type OrgStatus = (typeof ORG_STATUSES)[number];
+
+// Roles an invitation may grant. "super_admin" is deliberately absent.
+export const INVITABLE_ROLES = ["client_admin", "client_member"] as const;
+export type InvitableRole = (typeof INVITABLE_ROLES)[number];

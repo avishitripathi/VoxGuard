@@ -3,10 +3,12 @@ import { Loader2, Plus, Trash2, X } from "lucide-react";
 import type { AnalysisSummary, Call, Message, ToolEvent } from "../types";
 import { ApiError, apiSend, type FieldError } from "../services/api";
 import { SAMPLE_CALLS } from "../data/sampleCalls";
+import { useAuth } from "../hooks/useAuth";
+import { useOrganizations } from "../hooks/useOrganizations";
 
 interface Props {
   onClose: () => void;
-  onCreated: (callId: string) => void;
+  onCreated: (callId: string, organizationId: string) => void;
 }
 
 interface CreateResponse {
@@ -26,6 +28,10 @@ const input =
 const label = "mb-1 block text-xs font-medium text-slate-600";
 
 export default function NewCallModal({ onClose, onCreated }: Props) {
+  const { user } = useAuth();
+  const isSuper = user?.role === "super_admin";
+  const { organizations } = useOrganizations(isSuper);
+  const [organizationId, setOrganizationId] = useState("");
   const [callId, setCallId] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [agentId, setAgentId] = useState("");
@@ -69,13 +75,15 @@ export default function NewCallModal({ onClose, onCreated }: Props) {
 
     try {
       const res = await apiSend<CreateResponse>("POST", "/calls", {
+        // Only super admin chooses an organization; for clients the server uses their own
+        ...(isSuper ? { organizationId } : {}),
         callId: callId.trim(),
         customerId: customerId.trim(),
         agentId: agentId.trim(),
         messages: messages.map((m) => ({ role: m.role, content: m.content.trim() })),
         toolEvents,
       });
-      onCreated(res.data.callId);
+      onCreated(res.data.callId, res.data.organizationId);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -112,6 +120,16 @@ export default function NewCallModal({ onClose, onCreated }: Props) {
               ))}
             </select>
           </div>
+
+          {isSuper && (
+            <div>
+              <label className={label}>Organization</label>
+              <select className={input} value={organizationId} onChange={(e) => setOrganizationId(e.target.value)} disabled={submitting} required>
+                <option value="">Choose the organization this call belongs to...</option>
+                {organizations.filter((o) => o.status === "active").map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>

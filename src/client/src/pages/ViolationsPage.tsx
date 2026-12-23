@@ -12,7 +12,7 @@ import { ReviewBadge, EvaluatorBadge } from "../components/Badges";
 import { useFetch } from "../hooks/useFetch";
 import { useDebounce } from "../hooks/useDebounce";
 import { qs } from "../services/api";
-import { CATEGORY_LABELS, REVIEW_LABELS, formatDate, pct } from "../utils/format";
+import { CATEGORY_LABELS, REVIEW_LABELS, callLink, formatDate, pct } from "../utils/format";
 import type { Paginated, Violation } from "../types";
 
 const select = "rounded-lg border border-slate-300 px-3 py-2 text-sm";
@@ -106,7 +106,7 @@ export default function ViolationsPage() {
                           </td>
                           <td className="px-4 py-3 font-medium text-slate-900">{v.policyName}</td>
                           <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                            <Link to={`/calls/${encodeURIComponent(v.callId)}`} className="text-indigo-600 hover:text-indigo-700">{v.callId}</Link>
+                            <Link to={callLink(v.callId, v.organizationId)} className="text-indigo-600 hover:text-indigo-700">{v.callId}</Link>
                           </td>
                           <td className="px-4 py-3"><SeverityBadge severity={v.severity} /></td>
                           <td className="px-4 py-3 text-slate-600">{pct(v.confidenceScore)}</td>

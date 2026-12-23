@@ -1,6 +1,9 @@
 import type { Request, Response } from "express";
-import { Call, Violation, AuditLog } from "../models";
+import { Call, Violation } from "../models";
 import { AppError } from "../middleware/errorHandler";
+import { getAuth } from "../middleware/auth";
+import { tenantScope } from "../middleware/tenant";
+import { logAudit } from "../services/auditService";
 import { escapeRegex } from "../utils/escapeRegex";
 import {
   objectIdParamSchema,
@@ -10,10 +13,10 @@ import {
 
 // GET /api/violations?page=1&limit=20&severity=critical&category=privacy&reviewStatus=pending&search=...
 export async function listViolations(req: Request, res: Response) {
-  const { page, limit, search, severity, category, reviewStatus, evaluatorType, callId } =
+  const { page, limit, search, severity, category, reviewStatus, evaluatorType, callId, organizationId } =
     listViolationsQuerySchema.parse(req.query);
 
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { ...tenantScope(req, organizationId) };
   if (severity) filter.severity = severity;
   if (category) filter.category = category;
   if (reviewStatus) filter.reviewStatus = reviewStatus;
@@ -42,11 +45,12 @@ export async function listViolations(req: Request, res: Response) {
 // GET /api/violations/:id
 export async function getViolation(req: Request, res: Response) {
   const { id } = objectIdParamSchema.parse(req.params);
-  const violation = await Violation.findById(id).lean();
+  // Scoped lookup: a violation of another organization is reported as "not found"
+  const violation = await Violation.findOne({ _id: id, ...tenantScope(req) }).lean();
   if (!violation) throw new AppError(404, "Violation not found");
 
   // Exactly one call, found by this violation's own callId
-  const call = await Call.findOne({ callId: violation.callId })
+  const call = await Call.findOne({ organizationId: violation.organizationId, callId: violation.callId })
     .select("callId customerId agentId status aiStatus createdAt")
     .lean();
 
@@ -58,22 +62,20 @@ export async function reviewViolation(req: Request, res: Response) {
   const { id } = objectIdParamSchema.parse(req.params);
   const { reviewStatus, note } = reviewBodySchema.parse(req.body);
 
-  const updated = await Violation.findByIdAndUpdate(
-    id,
+  const updated = await Violation.findOneAndUpdate(
+    { _id: id, ...tenantScope(req) },
     { $set: { reviewStatus } },
     { new: true, runValidators: true }
   ).lean();
   if (!updated) throw new AppError(404, "Violation not found");
 
-  try {
-    await AuditLog.create({
-      action: `violation.${reviewStatus}`,
-      entityId: id,
-      details: { callId: updated.callId, category: updated.category, reviewStatus, note },
-    });
-  } catch (err) {
-    console.error("Audit log write failed:", err); // never fail the request over a log
-  }
+  await logAudit({
+    action: `violation.${reviewStatus}`,
+    entityId: id,
+    organizationId: updated.organizationId,
+    actorId: getAuth(req).userId,
+    details: { callId: updated.callId, category: updated.category, reviewStatus, note },
+  });
 
   res.json({ data: updated });
 }

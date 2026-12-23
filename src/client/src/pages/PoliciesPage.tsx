@@ -7,9 +7,12 @@ import ErrorState from "../components/ErrorState";
 import SeverityBadge from "../components/SeverityBadge";
 import { useFetch } from "../hooks/useFetch";
 import { apiSend } from "../services/api";
+import { useAuth } from "../hooks/useAuth";
 import type { Policy } from "../types";
 
 export default function PoliciesPage() {
+  const { user } = useAuth();
+  const canEdit = user?.role === "super_admin"; // policies are global: only the platform owner changes them
   const { data, loading, error, reload } = useFetch<{ data: Policy[] }>("/policies");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -31,7 +34,7 @@ export default function PoliciesPage() {
 
   return (
     <>
-      <PageHeader title="Policies" description="View and enable or disable the safety policies used during analysis." />
+      <PageHeader title="Policies" description={canEdit ? "View and enable or disable the safety policies used during analysis." : "The safety policies applied to every analyzed call."} />
 
       {actionError && <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</p>}
 
@@ -53,7 +56,8 @@ export default function PoliciesPage() {
                   </div>
                   <p className="mt-1 max-w-2xl text-sm text-slate-500">{p.description}</p>
                 </div>
-                <button
+                {canEdit ? (
+                  <button
                   role="switch"
                   aria-checked={p.enabled}
                   aria-label={`${p.enabled ? "Disable" : "Enable"} ${p.name}`}
@@ -63,13 +67,16 @@ export default function PoliciesPage() {
                 >
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${p.enabled ? "left-[22px]" : "left-0.5"}`} />
                 </button>
+                ) : (
+                  <span className={`mt-1 shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${p.enabled ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-slate-100 text-slate-600 ring-slate-200"}`}>{p.enabled ? "Enabled" : "Disabled"}</span>
+                )}
               </li>
             ))}
           </ul>
         )}
       </div>
       <p className="mt-3 text-xs text-slate-500">
-        Disabling a policy affects future analyses only. Existing violations are kept.
+        {canEdit ? "Disabling a policy affects future analyses only. Existing violations are kept." : "Policies are managed by the VoxGuard platform administrator."}
       </p>
     </>
   );

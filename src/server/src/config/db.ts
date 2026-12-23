@@ -2,10 +2,10 @@
 import * as dns from "node:dns";
 import mongoose from "mongoose";
 import { env } from "./env";
-import { Call, Violation, Policy, AuditLog } from "../models";
+import { Call, Violation, Policy, AuditLog, Organization, User, Invitation } from "../models";
 
 // Use public DNS only for MongoDB Atlas SRV connections.
-// Docker's internal MongoDB hostname must use Docker DNS.
+// Plain mongodb:// URIs (local dev) use the system resolver.
 if (env.mongoUri.startsWith("mongodb+srv://")) {
   dns.setServers(["8.8.8.8", "8.8.4.4"]);
 }
@@ -24,6 +24,9 @@ export async function connectDB(): Promise<void> {
     Violation.init(),
     Policy.init(),
     AuditLog.init(),
+    Organization.init(),
+    User.init(),
+    Invitation.init(),
   ]);
 
   console.log(

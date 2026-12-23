@@ -1,4 +1,6 @@
-import { Call, Policy, Violation, AuditLog } from "../models";
+import type { Types } from "mongoose";
+import { Call, Policy, Violation } from "../models";
+import { logAudit } from "./auditService";
 import type { IPolicy } from "../models/Policy";
 import { SEVERITIES, type AiStatus, type CallStatus, type EvaluatorType, type PolicyCategory, type Severity } from "../types";
 import { runRules } from "./ruleEngine";
@@ -42,9 +44,10 @@ export function decideStatus(input: {
 const higherSeverity = (a: Severity, b: Severity): Severity =>
   SEVERITIES.indexOf(a) >= SEVERITIES.indexOf(b) ? a : b;
 
-async function saveViolation(callId: string, policy: IPolicy, c: Candidate) {
+async function saveViolation(organizationId: Types.ObjectId, callId: string, policy: IPolicy, c: Candidate) {
   const needsReview = c.confidenceScore < REVIEW_THRESHOLD;
   const fields = {
+    organizationId, // tenant of the call: violations can never leak across organizations
     callId,
     policyName: policy.name,
     category: c.category,
@@ -61,17 +64,20 @@ async function saveViolation(callId: string, policy: IPolicy, c: Candidate) {
   await new Violation(fields).validate();
   // $setOnInsert: create if missing, never overwrite an admin's review
   await Violation.updateOne(
-    { callId, category: c.category, evaluatorType: c.evaluatorType },
+    { organizationId, callId, category: c.category, evaluatorType: c.evaluatorType },
     { $setOnInsert: fields },
     { upsert: true }
   );
 }
 
+// Takes the call's database _id (callId is only unique per organization).
 // Never throws. Unexpected failures leave the call as it was (never "safe").
-export async function analyzeCall(callId: string): Promise<AnalysisResult> {
+export async function analyzeCall(callDbId: Types.ObjectId | string): Promise<AnalysisResult> {
+  let callId = String(callDbId);
   try {
-    const call = await Call.findOne({ callId }).lean();
+    const call = await Call.findById(callDbId).lean();
     if (!call) throw new Error(`Call ${callId} not found`);
+    callId = call.callId;
     if (call.aiStatus === "completed") {
       return { status: call.status, aiStatus: "completed", violationCount: 0, skipped: true };
     }
@@ -124,7 +130,7 @@ export async function analyzeCall(callId: string): Promise<AnalysisResult> {
 
     // 3) Save violations (critical ones too: they are ordinary persisted documents, guarantee 6)
     for (const c of candidates) {
-      await saveViolation(callId, byCategory.get(c.category)!, c);
+      await saveViolation(call.organizationId, callId, byCategory.get(c.category)!, c);
     }
 
     // 4) Decide and update the call. The aiStatus filter stops a finished analysis being overwritten.
@@ -133,11 +139,12 @@ export async function analyzeCall(callId: string): Promise<AnalysisResult> {
       aiCompleted: aiStatus === "completed",
       aiSafeConfidence,
     });
-    await Call.updateOne({ callId, aiStatus: { $ne: "completed" } }, { $set: { status, aiStatus } });
+    await Call.updateOne({ _id: call._id, aiStatus: { $ne: "completed" } }, { $set: { status, aiStatus } });
 
-    await AuditLog.create({
+    await logAudit({
       action: "call.analyzed",
       entityId: callId,
+      organizationId: call.organizationId,
       details: {
         status,
         aiStatus,

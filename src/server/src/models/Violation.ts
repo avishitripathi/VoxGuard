@@ -1,4 +1,4 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, type Types } from "mongoose";
 import {
   SEVERITIES,
   REVIEW_STATUSES,
@@ -11,6 +11,7 @@ import {
 } from "../types";
 
 export interface IViolation {
+  organizationId: Types.ObjectId; // copied from the call; used for tenant filtering
   callId: string;
   policyName: string;
   category: PolicyCategory;
@@ -25,6 +26,7 @@ export interface IViolation {
 
 const violationSchema = new Schema<IViolation>(
   {
+    organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, index: true },
     callId: { type: String, required: true, index: true },
     policyName: { type: String, required: true, trim: true },
     category: { type: String, enum: POLICY_CATEGORIES, required: true, index: true },
@@ -47,5 +49,5 @@ const violationSchema = new Schema<IViolation>(
 );
 
 // One violation per call + category + evaluator. Makes re-analysis idempotent.
-violationSchema.index({ callId: 1, category: 1, evaluatorType: 1 }, { unique: true });
+violationSchema.index({ organizationId: 1, callId: 1, category: 1, evaluatorType: 1 }, { unique: true });
 export const Violation = model<IViolation>("Violation", violationSchema);

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { objectId, optionalObjectId } from "./common";
 import { SEVERITIES, REVIEW_STATUSES, EVALUATOR_TYPES, POLICY_CATEGORIES } from "../types";
 
 export const objectIdParamSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, "Invalid ID"),
+  id: objectId,
 });
 
 export const listViolationsQuerySchema = z.object({
@@ -13,6 +14,7 @@ export const listViolationsQuerySchema = z.object({
   category: z.enum(POLICY_CATEGORIES).optional(),
   reviewStatus: z.enum(REVIEW_STATUSES).optional(),
   evaluatorType: z.enum(EVALUATOR_TYPES).optional(),
+  organizationId: optionalObjectId,
   callId: z
     .string()
     .trim()
